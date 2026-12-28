@@ -102,19 +102,30 @@ def run_launcher(env=None):
     return result.returncode, result.stdout
 
 
-def close_console_window(pid):
-    """Close the console window the way its X button does."""
+def console_windows():
+    """Return the classic console windows whose title is the launcher's."""
     user32 = ctypes.windll.user32
-    kernel32 = ctypes.windll.kernel32
-    kernel32.GetConsoleWindow.restype = ctypes.c_void_p
-    user32.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
-    kernel32.FreeConsole()
-    if not kernel32.AttachConsole(pid):
-        raise ctypes.WinError()
-    window = kernel32.GetConsoleWindow()
-    kernel32.FreeConsole()
+    user32.FindWindowExW.restype = ctypes.c_void_p
+    user32.FindWindowExW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p]
+    user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+    found = []
+    window = user32.FindWindowExW(None, None, "ConsoleWindowClass", None)
+    while window:
+        title = ctypes.create_unicode_buffer(256)
+        user32.GetWindowTextW(window, title, 256)
+        # Windows puts "Administrator: " in front when the console is elevated.
+        if title.value.endswith("SearXNG AQUA"):
+            found.append(window)
+        window = user32.FindWindowExW(None, window, "ConsoleWindowClass", None)
+    return found
+
+
+def close_window(window):
+    """Close a window the way its X button does."""
+    post = ctypes.windll.user32.PostMessageW
+    post.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
     wm_close = 0x0010
-    return bool(window) and bool(user32.PostMessageW(window, wm_close, None, None))
+    return bool(post(window, wm_close, None, None))
 
 
 def test_linux():
@@ -173,7 +184,8 @@ def test_windows():
         key = check_windows_settings()
         code, output = run_launcher()
         check(code == 0 and "already running" in output, "a second start only opens the browser")
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], check=True, capture_output=True)
+        # taskkill also reports an error when a child exits before its turn, so check the result below.
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], check=False, capture_output=True)
         check_stopped(process)
     print(LOG.read_text("utf-8", "replace"))
     LOG.unlink()
@@ -182,12 +194,15 @@ def test_windows():
     subprocess.run(["cmd.exe", "/c", str(ROOT / "packaging/install-windows.cmd")], stdin=subprocess.DEVNULL, check=True)
     check(shortcut.exists(), "installer added the Start menu shortcut")
 
+    # conhost gives the classic console window even if Windows Terminal is the default.
     process = subprocess.Popen(
-        ["cmd.exe", "/c", str(shortcut)], creationflags=subprocess.CREATE_NEW_CONSOLE, cwd=WORK
+        ["conhost.exe", "cmd.exe", "/c", str(shortcut)], creationflags=subprocess.CREATE_NEW_CONSOLE, cwd=WORK
     )
     check_site(process)
     check(check_windows_settings() == key, "the secret key is kept")
-    check(close_console_window(process.pid), "sent the close message to the console window")
+    windows = console_windows()
+    check(len(windows) == 1, "the launcher has one console window with its title")
+    check(close_window(windows[0]), "sent the close message to that window")
     check_stopped(process)
 
     subprocess.run(
