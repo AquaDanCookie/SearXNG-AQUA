@@ -1,0 +1,46 @@
+Third-party software in the SearXNG AQUA Windows zip
+====================================================
+
+SearXNG AQUA is distributed under the GNU Affero General Public License v3.0
+(LICENSE in the top folder). Its source is at
+https://github.com/AquaDanCookie/SearXNG-AQUA, under the tag of this release.
+
+Python
+------
+The python folder holds the unmodified embeddable build of CPython from
+https://www.python.org/downloads/windows/, except for python314._pth, which
+lists the folders Python loads modules from.
+Its licence, including the terms for the OpenSSL, SQLite, libffi and Microsoft
+runtime files that come with it, is python\LICENSE.txt.
+
+Python packages
+---------------
+The packages in python\Lib\site-packages are unmodified wheels from
+https://pypi.org/. packaging\windows\requirements.lock lists the exact version
+and file hash of each one. Each package keeps its licence in its own
+<name>-<version>.dist-info folder.
+
+Libraries compiled into those packages
+--------------------------------------
+The licence texts are in packaging\windows\licenses.
+
+curl_cffi contains curl-impersonate (MIT) with:
+  curl               curl licence     https://curl.se/
+  BoringSSL          Apache-2.0       https://boringssl.googlesource.com/boringssl/
+  nghttp2            MIT              https://github.com/nghttp2/nghttp2
+  nghttp3            MIT              https://github.com/ngtcp2/nghttp3
+  ngtcp2             MIT              https://github.com/ngtcp2/ngtcp2
+  Brotli             MIT              https://github.com/google/brotli
+  zlib               zlib licence     https://zlib.net/
+  Zstandard          BSD-3-Clause     https://github.com/facebook/zstd
+  c-ares             MIT              https://c-ares.org/
+
+lxml contains libxml2, libxslt and libexslt (MIT, texts in the lxml dist-info
+folder), zlib (zlib licence) and:
+  GNU libiconv       LGPL-2.1         https://www.gnu.org/software/libiconv/
+The source and build scripts of lxml and its libraries are public, so lxml can
+be rebuilt with a changed libiconv and put in place of the bundled copy:
+https://github.com/lxml/lxml and https://github.com/lxml/libxml2-win-binaries
+
+PyYAML contains LibYAML (MIT)        https://github.com/yaml/libyaml
+cffi contains libffi (MIT)           https://github.com/libffi/libffi

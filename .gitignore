@@ -27,3 +27,4 @@ __pycache__/
 .opencode/
 target/
 .env
+/release/

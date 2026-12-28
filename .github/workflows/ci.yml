@@ -10,36 +10,49 @@ permissions:
 
 jobs:
   python:
-    name: Python
-    runs-on: ubuntu-latest
+    name: Python on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
-        working-directory: 'app'
+        shell: bash
+        working-directory: app
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.x"
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            python -m pip install -r requirements.txt
-          fi
-          python -m pip install pytest
+          python -m pip install -r requirements.txt pytest
 
       - name: Smoke test
         run: python -m compileall -q searx
 
       - name: Run tests
         run: |
-          if [ -d tests ] || compgen -G "test_*.py" > /dev/null; then
-            python -m pytest
-          else
-            echo "No pytest tests found."
-          fi
+          cp searx/settings.example.yml searx/settings.yml
+          python -m pytest tests
+          rm searx/settings.yml
 
+      - name: Check scripts with Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($file in Get-ChildItem ..\bin\*.ps1, ..\packaging\*.ps1) {
+            $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
+            if ($errors) { $errors; exit 1 }
+          }
+
+      - name: Start from source with the Windows launcher
+        if: runner.os == 'Windows'
+        run: python ../.github/scripts/smoke_test.py ..
